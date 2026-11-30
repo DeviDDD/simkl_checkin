@@ -17,15 +17,22 @@ sends a notification and waits for you.
 
 - Simkl's day runs on UTC. Attempts happen at minute 05 and 35 of every UTC
   hour, which is 5:35 AM IST onwards, every 30 minutes.
+- Check-ins run in the background with nothing on screen. The screen stays off
+  and the phone stays locked. Android requires a silent, minimum-priority
+  notification while a run is in progress; for short runs it usually never
+  appears.
 - Each account is tracked separately. One that succeeded is skipped for the
   rest of that UTC day; only the failed ones are retried.
-- No internet means nothing is marked done, and the next slot tries again.
+- An account that looks logged out twice in a row is paused for the rest of
+  the day and you get one notification, instead of the phone waking every 30
+  minutes for nothing. Logging in again from the app resumes it.
+- No internet means nothing is marked done. The app retries as soon as the
+  connection returns, and the 30-minute slots continue as a backup.
 - When all accounts are done, the next attempt is 00:05 UTC the following day.
-- The screen wakes and shows the page over the lock screen for a few seconds
-  per account. The phone does not need to be unlocked.
-- Sends a notification for failed attempts.
-- You can turn logs on to keep a record of all the failed runs.
-- The log keeps the last 10 lines and is shown on the main screen.
+- The browser only opens Simkl pages, cannot read files on the phone, and its
+  data is excluded from backups and phone-to-phone transfers.
+- The debug log is off by default. When on, it keeps the last 10 lines with
+  usernames hidden, and offers "Watch a test run on screen" for troubleshooting.
 
 ## One-time setup
 
@@ -65,9 +72,12 @@ install it.
 ### 4. Set up the app
 
 1. Tap each "Required:" button until it says all permissions are granted.
+   (Older versions also asked for "display over other apps"; it is no longer
+   needed.)
 2. Tap Account 1, log in to Simkl, then tap "I'm logged in: save". Repeat for
    accounts 2 and 3.
-3. Tap "Run check-in now (test)" and confirm the log shows three check-ins.
+3. Turn the debug log on, tap "Run check-in now (test)", wait a minute, then
+   reopen the app and confirm the log shows three check-ins.
 4. On Samsung, also add the app to Settings > Battery > Never sleeping apps.
    On Realme, enable Auto-launch for the app.
 
@@ -79,9 +89,11 @@ install it.
   workflow compiles it and merges it only if the build passes.
 - **Releases**: every Monday the workflow publishes a new signed APK if
   anything was merged. Pushing to `main` yourself also publishes one.
-- **The app**: once a day it checks the latest release and installs it. Android
-  asks you to confirm the first update; after that it can usually install
-  without asking.
+- **The app**: once a day it checks the latest release. If there is a newer
+  one, it sends a notification. Tapping it shows the version and what changed;
+  nothing installs until you tap Install. The download goes straight into
+  Android's installer and is checked against the checksum GitHub publishes, so
+  no APK file is left behind in the app's storage.
 
 ## When something needs you
 

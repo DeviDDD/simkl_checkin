@@ -5,6 +5,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
+import android.view.WindowManager
 import android.webkit.WebView
 import android.widget.Button
 import android.widget.LinearLayout
@@ -24,6 +25,8 @@ class LoginActivity : Activity() {
         super.onCreate(savedInstanceState)
         account = intent.getIntExtra("account", 0)
         title = "Simkl account ${account + 1}"
+        // Logged-in pages: keep them out of screenshots and the recent-apps preview.
+        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
 
         if (!Browser.supported()) {
             Toast.makeText(this, "Update Android System WebView first", Toast.LENGTH_LONG).show()
@@ -35,7 +38,9 @@ class LoginActivity : Activity() {
         save.text = "I'm logged in: save"
         save.setOnClickListener { verify(save) }
 
-        wv = Browser.create(this, account)
+        wv = Browser.create(this, account, headless = false, onBlocked = { host ->
+            Toast.makeText(this, "Blocked a link to $host", Toast.LENGTH_SHORT).show()
+        })
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             fitsSystemWindows = true
@@ -64,9 +69,14 @@ class LoginActivity : Activity() {
                 ticks++
                 when {
                     stable >= 3 && url != root -> {
-                        Store.setHome(this@LoginActivity, account, url)
+                        val me = this@LoginActivity
+                        Store.setHome(me, account, url)
+                        // Logging in already counts as today's check-in on Simkl's side.
+                        Store.markDone(me, account)
+                        Store.clearFailures(me, account)
+                        Store.cancelAttention(me, account)
                         Browser.flush(wv)
-                        Store.log(this@LoginActivity, "Account ${account + 1} set up ($url)")
+                        Store.log(me, "Account ${account + 1} set up")
                         Toast.makeText(this@LoginActivity, "Saved", Toast.LENGTH_SHORT).show()
                         finish()
                     }

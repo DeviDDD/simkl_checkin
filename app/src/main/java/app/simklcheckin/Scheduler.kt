@@ -2,11 +2,15 @@ package app.simklcheckin
 
 import android.app.AlarmManager
 import android.app.PendingIntent
+import android.app.job.JobInfo
+import android.app.job.JobParameters
+import android.app.job.JobScheduler
+import android.app.job.JobService
 import android.content.BroadcastReceiver
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.Build
-import android.os.PowerManager
 import java.util.Calendar
 import java.util.TimeZone
 
@@ -56,22 +60,10 @@ object Scheduler {
 
 class AlarmReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent?) {
-        val pending = !Store.allDone(ctx)
         // Queue the next slot first so a crash mid-run can never stop the schedule.
         Scheduler.schedule(ctx)
-        if (!pending) return
-
-        // Keep the CPU awake long enough for the check-in screen to start.
-        ctx.getSystemService(PowerManager::class.java)
-            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "simkl:run")
-            .acquire(3 * 60 * 1000L)
-        try {
-            ctx.startActivity(
-                Intent(ctx, CheckInActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            )
-        } catch (e: Exception) {
-            Store.log(ctx, "Could not open the check-in screen: ${e.message}")
-        }
+        if (Store.allDone(ctx)) return
+        CheckInService.start(ctx, force = false)
     }
 }
 
@@ -80,4 +72,29 @@ class BootReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent?) {
         Scheduler.schedule(ctx)
     }
+}
+
+/** When a run finds no internet, try again as soon as a connection is back instead of waiting for the next slot. */
+object Retry {
+    private const val JOB_ID = 7
+    private const val MIN_GAP_MS = 5 * 60 * 1000L
+
+    fun whenOnline(ctx: Context) {
+        // A connection that exists but has no working internet could otherwise retrigger this in a loop.
+        if (System.currentTimeMillis() - Store.lastNetRetry(ctx) < MIN_GAP_MS) return
+        val job = JobInfo.Builder(JOB_ID, ComponentName(ctx, NetJob::class.java))
+            .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+            .build()
+        ctx.getSystemService(JobScheduler::class.java).schedule(job)
+    }
+}
+
+class NetJob : JobService() {
+    override fun onStartJob(params: JobParameters?): Boolean {
+        Store.setLastNetRetry(this)
+        if (!Store.allDone(this)) CheckInService.start(this, force = false)
+        return false
+    }
+
+    override fun onStopJob(params: JobParameters?): Boolean = false
 }
