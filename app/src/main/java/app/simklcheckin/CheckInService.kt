@@ -78,7 +78,7 @@ class CheckInService : Service() {
             }
         )
         val n = Notification.Builder(this, CHANNEL)
-            .setSmallIcon(android.R.drawable.stat_notify_sync)
+            .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle("Checking in to Simkl")
             .setOngoing(true)
             .setCategory(Notification.CATEGORY_SERVICE)

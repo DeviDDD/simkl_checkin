@@ -215,7 +215,7 @@ object Updater {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val n = Notification.Builder(ctx, "updates")
-            .setSmallIcon(android.R.drawable.stat_sys_download_done)
+            .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle("Simkl Check-in update available")
             .setContentText("Version $version is ready. Tap to review and install.")
             .setContentIntent(open)

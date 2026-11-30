@@ -157,7 +157,7 @@ object Store {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val n = Notification.Builder(ctx, "attention")
-            .setSmallIcon(android.R.drawable.stat_notify_error)
+            .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle("Simkl account ${account + 1} needs attention")
             .setContentText(msg)
             .setContentIntent(open)
