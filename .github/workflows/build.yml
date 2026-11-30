@@ -33,13 +33,14 @@ jobs:
         with:
           gradle-version: current
 
-      # Pull requests: prove the change compiles. Nothing is merged unless this passes.
+      # Pull requests: prove the change compiles, including the APK shrinking step
+      # the real release uses. Unsigned, nothing published. Nothing is merged unless this passes.
       - name: Test build
         if: github.event_name == 'pull_request'
-        run: gradle assembleDebug
+        run: gradle assembleRelease
 
       - name: Merge dependency update
-        if: github.event_name == 'pull_request' && github.actor == 'dependabot[bot]'
+        if: github.event_name == 'pull_request' && github.event.pull_request.user.login == 'dependabot[bot]'
         run: gh pr merge --squash "$PR_URL"
         env:
           PR_URL: ${{ github.event.pull_request.html_url }}
@@ -48,7 +49,7 @@ jobs:
       # For getting pull request merging error information.
       - name: Tell me when an update fails
         if: failure() && github.event_name == 'pull_request'
-        run: gh pr comment "$PR_URL" --body "@${{ github.repository_owner }} this update failed to build, so was not merged. Open the CHecks tab to see the error."
+        run: gh pr comment "$PR_URL" --body "@${{ github.repository_owner }} this update failed to build, so was not merged. Open the Checks tab to see the error."
         env:
           PR_URL: ${{ github.event.pull_request.html_url }}
           GH_TOKEN: ${{ github.token }}
@@ -80,12 +81,23 @@ jobs:
           gradle assembleRelease
           cp app/build/outputs/apk/release/app-release.apk simkl-checkin.apk
 
+      # The app shows these notes on its update screen: one line per commit
+      # since the previous release, so a clear commit message reads well there.
+      - name: Write release notes
+        if: steps.gate.outputs.go == 'true'
+        run: |
+          prev="$(git describe --tags --abbrev=0 --match 'v*' HEAD^ 2>/dev/null || true)"
+          range="${prev:+$prev..}HEAD"
+          git log --no-merges --pretty='- %s' "$range" | head -n 30 > notes.md
+          [ -s notes.md ] || echo "- Maintenance build." > notes.md
+          cat notes.md
+
       - name: Publish release
         if: steps.gate.outputs.go == 'true'
         run: |
           gh release create "v${{ github.run_number }}" simkl-checkin.apk \
             --target "$GITHUB_SHA" \
             --title "Build ${{ github.run_number }}" \
-            --notes "Automated build."
+            --notes-file notes.md
         env:
           GH_TOKEN: ${{ github.token }}
